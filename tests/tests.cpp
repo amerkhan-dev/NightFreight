@@ -94,6 +94,30 @@ static void speedProfileRespectsLimits() {
     CHECK(r.speed.back() == 0);
 }
 
+// Regression: scribbled routes could leave the robot hovering at the edge of a
+// belt, or pinned to a rack corner, with just too little wheel speed to win.
+static void scribblesFinishOnEveryLevel() {
+    for (Level level : levels()) {
+        level.patrols.clear();
+        std::mt19937 rng(9);
+        for (int run = 0; run < 250; ++run) {
+            World w(level);
+            for (int k = 0; k < 6 && w.phase() == World::Phase::Running; ++k) {
+                Sketch s;
+                s.begin(w.robot().position());
+                for (int n = 1 + int(rng() % 4); n > 0; --n) {
+                    const float x = 1 + (rng() % 3000) / 100.f, y = 1 + (rng() % 1400) / 100.f;
+                    s.extendTo(w.planGrid(), {x, y}, Robot::kRadius);
+                }
+                if (s.stroke().size() < 2) continue;
+                w.apply(DriveCommand{s.stroke(), false});
+                for (int t = 0; t < 120 * 60 && !w.robot().idle() && w.phase() == World::Phase::Running; ++t) w.tick();
+                CHECK(w.robot().idle() || w.phase() == World::Phase::Cleared);
+            }
+        }
+    }
+}
+
 // Same start, same end: a clean arc has to beat a shaky one, or the game's
 // central promise is false.
 static void smoothBeatsShaky() {
@@ -248,6 +272,7 @@ int main() {
         {"speed profile respects drive limits", speedProfileRespectsLimits},
         {"a smooth line beats a shaky one", smoothBeatsShaky},
         {"every order finishes on the belt level", ordersFinishOnBelts},
+        {"scribbled routes finish on every level", scribblesFinishOnEveryLevel},
         {"robot waits at a closed shutter", waitsAtClosedShutter},
         {"drawn routes never cross racks", routesNeverCrossRacks},
         {"levels are well formed", levelsAreWellFormed},

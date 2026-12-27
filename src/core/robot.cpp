@@ -10,6 +10,7 @@ void Robot::place(Vec2 p, float h) {
 
 void Robot::follow(Route r, bool keepProgress) {
     route_ = std::move(r);
+    stalled_ = 0;
     progress_ = keepProgress ? std::min(progress_, std::max(0, int(route_.points.size()) - 1)) : 0;
 }
 
@@ -57,7 +58,9 @@ float Robot::clearSpeed(const Grid& grid) {
 float Robot::step(float dt, const Grid& grid, Vec2 drift) {
     float v = 0, w = 0;
     if (!route_.empty()) {
+        const int before = progress_;
         updateProgress();
+        stalled_ = progress_ > before || obstructed_ ? 0 : stalled_ + dt;
         const int n = int(route_.points.size());
         const float reach = std::clamp(0.30f + 0.13f * std::abs(speed()), 0.35f, 1.15f);
         const int target = std::min(n - 1, progress_ + int(reach / Route::kSpacing));
@@ -86,6 +89,9 @@ float Robot::step(float dt, const Grid& grid, Vec2 drift) {
                 const float curve = 2 * std::sin(bearing) / std::max(dist, 0.2f);
                 v = std::min(length(want), limits_.maxSpeed);
                 v = std::min(v, std::sqrt(limits_.lateral / std::max(std::abs(curve), 1e-3f)));
+                // Integral action: if the plan's speed isn't getting us anywhere,
+                // a belt is winning. Lean on it harder until we move.
+                v += std::clamp((stalled_ - 0.5f) * 2, 0.f, 2.5f);
                 w = v * curve;
             }
         }

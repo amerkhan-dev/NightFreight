@@ -33,6 +33,7 @@ public:
     bool idle() const { return route_.empty(); }
     Vec2 lookahead() const { return lookahead_; }
     bool obstructed() const { return obstructed_; }
+    bool stalled() const { return stalled_ > 1; }
     float trackingError() const { return error_; }
     const DriveLimits& limits() const { return limits_; }
 
@@ -47,6 +48,7 @@ private:
     Vec2 lookahead_;
     float error_ = 0;
     bool obstructed_ = false;
+    float stalled_ = 0;  // seconds without getting further along the route
     DriveLimits limits_;
 };
 

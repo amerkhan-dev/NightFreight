@@ -144,7 +144,8 @@ Vec2 World::beltUnder(Vec2 p) const {
 // it can't drive straight back, plan a way back and keep the rest of the route.
 void World::rejoinRoute() {
     rejoinCooldown_ -= kTick;
-    if (robot_.idle() || robot_.obstructed() || robot_.trackingError() < 0.5f || rejoinCooldown_ > 0) return;
+    if (robot_.idle() || robot_.obstructed() || rejoinCooldown_ > 0) return;
+    if (robot_.trackingError() < 0.5f && !robot_.stalled()) return;
     if (walk_.sweepFree(robot_.position(), robot_.lookahead(), Robot::kRadius * 0.9f)) return;
     rejoinCooldown_ = 0.25f;
     const auto& pts = robot_.route().points;
