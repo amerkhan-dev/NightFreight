@@ -1,6 +1,6 @@
 # Night Freight
 
-[![ci](https://github.com/amerkhan-dev/NightFright/actions/workflows/ci.yml/badge.svg)](https://github.com/amerkhan-dev/NightFright/actions/workflows/ci.yml)
+[![ci](https://github.com/amerkhan-dev/NightFreight/actions/workflows/ci.yml/badge.svg)](https://github.com/amerkhan-dev/NightFreight/actions/workflows/ci.yml)
 
 **Draw the line. The robot drives it.**
 
@@ -10,7 +10,7 @@ sentries hunt it with D* Lite. Shaky lines are slow. Smooth lines win gold.
 
 ![Level 1 in 9.9 seconds, clip sped up](docs/gameplay.gif)
 
-**[Play in the browser](https://amerkhan-dev.github.io/NightFright/)**
+**[Play in the browser](https://amerkhan-dev.github.io/NightFreight/)**
 
 | | |
 |---|---|
