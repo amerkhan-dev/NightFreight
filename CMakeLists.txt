@@ -10,7 +10,7 @@ endif()
 
 # The simulation has no graphics or platform dependency.
 add_library(core
-  src/core/astar.cpp src/core/dstar_lite.cpp src/core/grid.cpp)
+  src/core/astar.cpp src/core/dstar_lite.cpp src/core/grid.cpp src/core/robot.cpp src/core/route.cpp)
 if(MSVC)
   target_compile_options(core PRIVATE /W4)
 else()
