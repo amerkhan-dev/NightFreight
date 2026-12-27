@@ -19,7 +19,12 @@ else()
 endif()
 
 add_executable(tests tests/tests.cpp)
-target_link_libraries(tests PRIVATE core)
+add_executable(bench tools/bench.cpp)
+add_executable(solve tools/solve.cpp)
+foreach(tool tests bench solve)
+  target_link_libraries(${tool} PRIVATE core)
+endforeach()
 
 enable_testing()
 add_test(NAME core COMMAND tests)
+add_test(NAME levels_can_be_finished COMMAND solve 1500)
