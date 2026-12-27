@@ -1,0 +1,236 @@
+// Headless tests for the simulation core. No framework: each check prints the
+// line that failed and the process exits non-zero.
+#include <cstdio>
+#include <memory>
+#include <random>
+
+#include "../src/core/astar.hpp"
+#include "../src/core/world.hpp"
+
+using namespace nf;
+
+static int failures = 0;
+static long checks = 0;
+#define CHECK(cond)                                                        \
+    do {                                                                   \
+        ++checks;                                                          \
+        if (!(cond) && ++failures <= 20)                                   \
+            std::printf("  FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);  \
+    } while (0)
+
+static Grid randomGrid(std::mt19937& rng, int w, int h, float density) {
+    Grid g(w, h);
+    std::uniform_real_distribution<float> u;
+    for (int i = 0; i < g.size(); ++i) g.setSolid(g.cell(i), u(rng) < density);
+    return g;
+}
+
+// The agent walks towards its goal while cells flip around it. After every
+// change the repaired cost must equal a fresh A* search, exactly.
+static void dstarMatchesAstar() {
+    std::mt19937 rng(7);
+    for (int map = 0; map < 400; ++map) {
+        Grid g = randomGrid(rng, 24, 24, 0.28f);
+        Cell at{1, 1}, goal{22, 22};
+        g.setSolid(at, false);
+        g.setSolid(goal, false);
+        DStarLite d(&g);
+        d.reset(at, goal);
+        d.replan();
+        for (int step = 0; step < 50; ++step) {
+            CHECK(d.cost() == astar(g, at, goal).cost);
+            if (d.reachable()) {
+                // The path must be walkable and add up to the claimed cost.
+                auto p = d.path();
+                CHECK(!p.empty() && p.back() == goal);
+                int sum = 0;
+                for (size_t i = 1; i < p.size(); ++i) sum += stepCost(g, p[i - 1], p[i]);
+                CHECK(sum == d.cost());
+                at = d.next(at);
+                d.moveStart(at);
+            }
+            if (at == goal) break;
+            for (int k = 0; k < 1 + int(rng() % 4); ++k) {
+                Cell c{int(rng() % 24), int(rng() % 24)};
+                if (c == at || c == goal) continue;
+                g.setSolid(c, !g.solid(c));
+                d.cellChanged(c);
+            }
+            d.replan();
+        }
+    }
+}
+
+static void raycastMatchesSampling() {
+    std::mt19937 rng(3);
+    std::uniform_real_distribution<float> u(1, 23), a(-kPi, kPi);
+    Grid g = randomGrid(rng, 24, 24, 0.15f);
+    for (int i = 0; i < 3000; ++i) {
+        Vec2 o{u(rng), u(rng)};
+        if (g.solid(cellAt(o))) continue;
+        Vec2 dir = heading(a(rng));
+        float hit = g.raycast(o, dir, 12);
+        for (float t = 0; t < hit - 0.01f; t += 0.02f) CHECK(!g.solid(cellAt(o + dir * t)));
+        if (hit >= 12) continue;
+        // A ray can clip a corner for less than a millimetre, so scan finely.
+        bool found = false;
+        for (float t = -0.0001f; t < 0.001f; t += 0.00002f) found |= g.solid(cellAt(o + dir * (hit + t)));
+        CHECK(found);
+    }
+}
+
+static void speedProfileRespectsLimits() {
+    Grid g(40, 40);
+    DriveLimits lim;
+    std::vector<Vec2> s;
+    for (int i = 0; i <= 300; ++i) s.push_back({3 + i * 0.1f, 20 + 6 * std::sin(i * 0.05f)});
+    Route r = buildRoute(s, g, 0.3f, lim, 0);
+    for (size_t i = 1; i < r.speed.size(); ++i) {
+        float dv2 = r.speed[i] * r.speed[i] - r.speed[i - 1] * r.speed[i - 1];
+        CHECK(dv2 <= 2 * lim.accel * Route::kSpacing + 1e-2f);
+        CHECK(-dv2 <= 2 * lim.brake * Route::kSpacing + 1e-2f);
+        CHECK(r.speed[i] <= lim.maxSpeed);
+    }
+    CHECK(r.speed.back() == 0);
+}
+
+// Same start, same end: a clean arc has to beat a shaky one, or the game's
+// central promise is false.
+static void smoothBeatsShaky() {
+    Grid g(40, 40);
+    auto drive = [&](float shake) {
+        std::vector<Vec2> s;
+        for (int i = 0; i <= 100; ++i)
+            s.push_back({3 + i * 0.3f, 20 + 5 * std::sin(i * 0.03f) + shake * std::sin(i * 1.1f)});
+        Robot r;
+        r.place(s[0], 0);
+        r.follow(buildRoute(s, g, Robot::kRadius, r.limits(), 0), false);
+        int t = 0;
+        while (!r.idle() && ++t < 6000) r.step(World::kTick, g, {});
+        CHECK(r.idle());
+        CHECK(distance(r.position(), s.back()) < 0.4f);
+        return t * World::kTick;
+    };
+    float clean = drive(0), shaky = drive(0.5f);
+    std::printf("  clean line %.2f s, shaky line %.2f s\n", clean, shaky);
+    CHECK(clean * 1.15f < shaky);
+}
+
+// Regression: belts used to carry the robot off its line, where it could end up
+// pushing against a rack for good. Every order has to finish.
+static void ordersFinishOnBelts() {
+    std::mt19937 rng(5);
+    Level level = levels()[4];
+    level.patrols.clear();
+    int orders = 0;
+    for (int run = 0; run < 300; ++run) {
+        World w(level);
+        for (int k = 0; k < 6 && w.phase() == World::Phase::Running; ++k) {
+            Vec2 to{1.5f + rng() % 30, 1.5f + rng() % 14};
+            auto p = autoRoute(w.walkGrid(), w.robot().position(), to, Robot::kRadius);
+            if (p.empty()) continue;
+            ++orders;
+            w.apply(DriveCommand{p, false});
+            for (int t = 0; t < 120 * 25 && !w.robot().idle(); ++t) w.tick();
+            CHECK(w.robot().idle() || w.phase() == World::Phase::Cleared);
+        }
+    }
+    CHECK(orders > 1000);
+}
+
+static void waitsAtClosedShutter() {
+    Level level = levels()[2];
+    level.patrols.clear();
+    World w(level);
+    // Group B is closed at the start; order the robot straight through it.
+    auto closed = std::find_if(w.shutters().begin(), w.shutters().end(), [](const auto& s) { return s.closed; });
+    CHECK(closed != w.shutters().end());
+    const Vec2 door = centre(closed->cell);
+    std::vector<Vec2> s = autoRoute(w.planGrid(), w.robot().position(), door + Vec2{-3, 0}, Robot::kRadius);
+    s.push_back(door + Vec2{2, 0});
+    w.apply(DriveCommand{s, false});
+    int bumps = 0;
+    for (int t = 0; t < 120 * 12 && !w.robot().idle(); ++t) {
+        w.tick();
+        for (const Event& e : w.takeEvents()) bumps += e.type == Event::Type::Bump;
+    }
+    CHECK(bumps == 0);
+    CHECK(distance(w.robot().position(), door + Vec2{2, 0}) < 0.4f);
+}
+
+static void routesNeverCrossRacks() {
+    std::mt19937 rng(11);
+    std::uniform_real_distribution<float> ux(1, 31), uy(1, 15);
+    for (const Level& level : levels()) {
+        World w(level);
+        for (int i = 0; i < 60; ++i) {
+            Sketch s;
+            s.begin(w.robot().position());
+            for (int k = 0; k < 6; ++k) s.extendTo(w.walkGrid(), {ux(rng), uy(rng)}, Robot::kRadius);
+            Route r = buildRoute(s.stroke(), w.walkGrid(), Robot::kRadius, w.robot().limits(), 0);
+            for (Vec2 p : r.points) CHECK(w.walkGrid().circleFree(p, Robot::kRadius - 0.05f));
+        }
+    }
+}
+
+static void levelsAreWellFormed() {
+    for (const Level& level : levels()) {
+        World w(level);
+        Grid open = w.walkGrid();
+        for (const auto& s : w.shutters()) open.setSolid(s.cell, false);
+        auto reach = [&](Vec2 p) { return astar(open, cellAt(w.robot().position()), cellAt(p)).cost < kInf; };
+        CHECK(reach(w.dock()));
+        CHECK(!w.crates().empty());
+        for (const auto& c : w.crates()) CHECK(reach(c.at));
+        for (const auto& patrol : level.patrols)
+            for (Cell c : patrol) CHECK(!w.walkGrid().solid({c.x + 1, c.y + 1}));
+    }
+}
+
+// Feed random orders to every level. Two runs with the same orders must end
+// bit-identical, and nobody may ever be left inside a wall.
+static void runsAreDeterministic() {
+    for (size_t li = 0; li < levels().size(); ++li)
+        for (int seed = 0; seed < 12; ++seed) {
+            uint64_t hashes[2];
+            for (uint64_t& out : hashes) {
+                std::mt19937 rng(seed * 31 + int(li));
+                World w(levels()[li]);
+                for (int t = 0; t < 120 * 30 && w.phase() == World::Phase::Running; ++t) {
+                    if (t % 150 == 0) {
+                        Vec2 to{1.5f + rng() % 30, 1.5f + rng() % 14};
+                        auto p = autoRoute(w.walkGrid(), w.robot().position(), to, Robot::kRadius);
+                        if (!p.empty()) w.apply(DriveCommand{p, false});
+                    }
+                    if (t % 700 == 350) w.apply(PalletCommand{});
+                    w.tick();
+                    CHECK(w.walkGrid().circleFree(w.robot().position(), Robot::kRadius - 0.06f));
+                    for (const Sentry& s : w.sentries())
+                        CHECK(w.walkGrid().circleFree(s.position(), Sentry::kRadius - 0.06f));
+                }
+                out = w.hash();
+            }
+            CHECK(hashes[0] == hashes[1]);
+        }
+}
+
+int main() {
+    struct { const char* name; void (*run)(); } tests[] = {
+        {"D* Lite cost equals A* after every map change", dstarMatchesAstar},
+        {"raycast agrees with dense sampling", raycastMatchesSampling},
+        {"speed profile respects drive limits", speedProfileRespectsLimits},
+        {"a smooth line beats a shaky one", smoothBeatsShaky},
+        {"every order finishes on the belt level", ordersFinishOnBelts},
+        {"robot waits at a closed shutter", waitsAtClosedShutter},
+        {"drawn routes never cross racks", routesNeverCrossRacks},
+        {"levels are well formed", levelsAreWellFormed},
+        {"runs are deterministic and stay out of walls", runsAreDeterministic},
+    };
+    for (auto& t : tests) {
+        int before = failures;
+        t.run();
+        std::printf("%s  %s\n", failures == before ? "ok  " : "FAIL", t.name);
+    }
+    std::printf("%ld checks, %d failures\n", checks, failures);
+    return failures != 0;
+}

@@ -17,3 +17,9 @@ if(MSVC)
 else()
   target_compile_options(core PRIVATE -Wall -Wextra)
 endif()
+
+add_executable(tests tests/tests.cpp)
+target_link_libraries(tests PRIVATE core)
+
+enable_testing()
+add_test(NAME core COMMAND tests)
