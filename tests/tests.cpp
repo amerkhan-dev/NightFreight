@@ -265,6 +265,16 @@ static void dstarSurvivesShoves() {
     }
 }
 
+// Nobody should lose while still reading the hint.
+static void startIsSafe() {
+    for (const Level& level : levels()) {
+        World w(level);
+        for (int t = 0; t < 120 * 120; ++t) w.tick();
+        CHECK(w.phase() == World::Phase::Running);
+        CHECK(w.timesSpotted() == 0);
+    }
+}
+
 int main() {
     struct { const char* name; void (*run)(); } tests[] = {
         {"D* Lite cost equals A* after every map change", dstarMatchesAstar},
@@ -277,6 +287,7 @@ int main() {
         {"drawn routes never cross racks", routesNeverCrossRacks},
         {"levels are well formed", levelsAreWellFormed},
         {"D* Lite survives being shoved off its path", dstarSurvivesShoves},
+        {"waiting at the start is safe", startIsSafe},
         {"runs are deterministic and stay out of walls", runsAreDeterministic},
     };
     for (auto& t : tests) {
