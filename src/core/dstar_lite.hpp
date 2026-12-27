@@ -51,7 +51,7 @@ private:
 
     const Grid* grid_;
     int start_ = 0, goal_ = 0, km_ = 0;
-    Cell startCell_, goalCell_, lastStart_;
+    Cell startCell_, goalCell_;
     std::vector<int> g_, rhs_;
 
     // std::priority_queue can't remove or re-key, so stale entries stay in the

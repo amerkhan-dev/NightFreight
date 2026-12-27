@@ -214,6 +214,33 @@ static void runsAreDeterministic() {
         }
 }
 
+// Regression: walls and shoves can put a guard on a cell its own path never
+// visited. The planner must still agree with a fresh search from there.
+static void dstarSurvivesShoves() {
+    std::mt19937 rng(1);
+    for (int map = 0; map < 1000; ++map) {
+        Grid g = randomGrid(rng, 20, 20, 0.25f);
+        Cell at{1, 1}, goal{18, 18};
+        g.setSolid(at, false);
+        g.setSolid(goal, false);
+        DStarLite d(&g);
+        d.reset(at, goal);
+        d.replan();
+        for (int step = 0; step < 25; ++step) {
+            Cell way = kNeighbours[rng() % 8], to{at.x + way.x, at.y + way.y};
+            at = rng() % 2 && stepCost(g, at, to) < kInf ? to : d.next(at);
+            d.moveStart(at);
+            Cell c{int(rng() % 20), int(rng() % 20)};
+            if (rng() % 3 == 0 && c != at && c != goal) {
+                g.setSolid(c, !g.solid(c));
+                d.cellChanged(c);
+            }
+            d.replan();
+            CHECK(d.cost() == astar(g, at, goal).cost);
+        }
+    }
+}
+
 int main() {
     struct { const char* name; void (*run)(); } tests[] = {
         {"D* Lite cost equals A* after every map change", dstarMatchesAstar},
@@ -224,6 +251,7 @@ int main() {
         {"robot waits at a closed shutter", waitsAtClosedShutter},
         {"drawn routes never cross racks", routesNeverCrossRacks},
         {"levels are well formed", levelsAreWellFormed},
+        {"D* Lite survives being shoved off its path", dstarSurvivesShoves},
         {"runs are deterministic and stay out of walls", runsAreDeterministic},
     };
     for (auto& t : tests) {

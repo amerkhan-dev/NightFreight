@@ -31,7 +31,7 @@ void DStarLite::refresh(int id) {
 }
 
 void DStarLite::reset(Cell start, Cell goal) {
-    startCell_ = lastStart_ = start;
+    startCell_ = start;
     goalCell_ = goal;
     start_ = grid_->index(start);
     goal_ = grid_->index(goal);
@@ -45,18 +45,17 @@ void DStarLite::reset(Cell start, Cell goal) {
 }
 
 void DStarLite::moveStart(Cell start) {
-    if (start == startCell_) return;
+    // Keys already queued were computed for the old start. Raising km_ by the
+    // distance moved keeps them valid lower bounds. The paper does this only
+    // when the map changes, which is enough for an agent that never leaves its
+    // path. Guards get pushed, so it has to happen on every move.
+    km_ += octile(startCell_, start);
     startCell_ = start;
     start_ = grid_->index(start);
 }
 
 void DStarLite::cellChanged(Cell c) {
     if (g_.empty()) return;
-    // Queued keys were computed for an older start. km_ offsets new keys so
-    // the old ones remain valid lower bounds.
-    km_ += octile(lastStart_, startCell_);
-    lastStart_ = startCell_;
-
     // Toggling a cell also opens or closes the diagonals that squeeze past it,
     // and both ends of each of those lie among its eight neighbours.
     for (int dy = -1; dy <= 1; ++dy)
