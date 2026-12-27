@@ -88,4 +88,10 @@ input, drawing and sound. The game sends commands in and reads state out.
 - Clicking past a closed shutter did nothing. Routes are now planned as if
   shutters were open, and the robot waits at a closed one.
 
+- D* Lite could report a path that wasn't the shortest after a guard was pushed
+  off its own path. The first test never strayed from the path, so it missed it.
+  `dstarSurvivesShoves` strays on purpose.
+- On level 5, two guards could catch a player who hadn't moved yet.
+- A save file with a negative time counted as a best run nobody could beat.
+
 Font: Barlow Condensed, SIL Open Font License (`assets/OFL.txt`).
