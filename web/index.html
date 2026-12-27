@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Night Freight</title>
+<meta name="claude:search" content="Night Freight is a top-down robotics stealth game written in C++ and compiled to WebAssembly. You draw a route through a warehouse and a yellow courier robot drives it, collecting crates while sentries with pink vision cones patrol. Six levels with medals, ghosts, conveyor belts and shutters; a path-drawing or line-drawing puzzle game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#21192b;overflow:hidden}
+body{display:grid;place-items:center;color:#f4eede;font:18px/1.4 "Barlow Condensed","Arial Narrow",sans-serif}
+/* The game sets the canvas resolution; the page only decides how big it looks. */
+#canvas{display:block;width:min(100vw,177.78vh)!important;height:min(56.25vw,100vh)!important;outline:0;touch-action:none}
+#status{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" aria-label="Night Freight game" oncontextmenu="event.preventDefault()"></canvas>
+<div id="status">Loading the warehouse</div>
+<script>
+{
+  const status = document.getElementById('status');
+  const canvas = document.getElementById('canvas');
+  window.Module = {
+    canvas,
+    onRuntimeInitialized() { status.remove(); canvas.focus(); },
+    onAbort() { status.textContent = 'This browser could not start the game. It needs WebGL and WebAssembly.'; },
+  };
+  // Space and the arrow keys would otherwise scroll whatever page embeds the game.
+  addEventListener('keydown', e => { if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); });
+}
+</script>
+<script src="game.js"></script>
+</body>
+</html>
