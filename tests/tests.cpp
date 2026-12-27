@@ -5,6 +5,7 @@
 #include <random>
 
 #include "../src/core/astar.hpp"
+#include "../src/core/record.hpp"
 #include "../src/core/world.hpp"
 
 using namespace nf;
@@ -275,6 +276,33 @@ static void startIsSafe() {
     }
 }
 
+static void damagedSavesAreHarmless() {
+    std::vector<Record> saved(3);
+    saved[0] = {9.5f, {{{1, 2}, 0.5f}, {{3, 4}, -1}}};
+    saved[2].time = 20;
+    const std::string good = encodeRecords(saved);
+
+    std::vector<Record> back(3);
+    decodeRecords(good, back);
+    CHECK(back[0].time == 9.5f && back[0].ghost.size() == 2 && back[2].time == 20);
+
+    // Regression: a negative time was accepted, and no run could ever beat it.
+    for (const char* bad : {"nf1 3\n-5 0\n", "nf1 3\nnan 0\n", "nf1 3\n9.5 1 -2147483648 5 9\n", "nf1", ""}) {
+        std::vector<Record> r(3);
+        decodeRecords(bad, r);
+        CHECK(r[0].time == 0);
+    }
+
+    std::mt19937 rng(4);
+    for (int i = 0; i < 20000; ++i) {
+        std::string s = good.substr(0, rng() % (good.size() + 1));
+        for (int k = int(rng() % 4); k > 0 && !s.empty(); --k) s[rng() % s.size()] = char(32 + rng() % 95);
+        std::vector<Record> r(3);
+        decodeRecords(s, r);
+        for (const Record& x : r) CHECK(x.time >= 0 && x.time < 3600);
+    }
+}
+
 int main() {
     struct { const char* name; void (*run)(); } tests[] = {
         {"D* Lite cost equals A* after every map change", dstarMatchesAstar},
@@ -288,6 +316,7 @@ int main() {
         {"levels are well formed", levelsAreWellFormed},
         {"D* Lite survives being shoved off its path", dstarSurvivesShoves},
         {"waiting at the start is safe", startIsSafe},
+        {"damaged save files are harmless", damagedSavesAreHarmless},
         {"runs are deterministic and stay out of walls", runsAreDeterministic},
     };
     for (auto& t : tests) {
