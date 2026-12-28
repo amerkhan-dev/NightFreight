@@ -303,6 +303,36 @@ static void damagedSavesAreHarmless() {
     }
 }
 
+// Headings wrap at 180 degrees, which is where a guard facing left is looking.
+static void guardsSeeTheSameInEveryDirection() {
+    Grid g(20, 20);
+    for (Cell to : {Cell{2, 10}, Cell{18, 10}, Cell{10, 2}, Cell{10, 18}}) {
+        Sentry s(&g, {{10, 10}, to});
+        const float ahead = angleOf(centre(to) - s.position());
+        for (float side : {-0.4f, -0.1f, 0.1f, 0.4f})
+            CHECK(s.sees(g, s.position() + heading(ahead + side) * 4, Robot::kRadius));
+        for (float side : {-0.9f, 0.9f, kPi})
+            CHECK(!s.sees(g, s.position() + heading(ahead + side) * 4, Robot::kRadius));
+    }
+}
+
+// A pallet blocks walking and planning but not sight, and has to be cleared
+// from both when it goes.
+static void palletsLeaveNothingBehind() {
+    Level level = levels()[0];
+    level.patrols.clear();
+    World w(level);
+    const Vec2 start = w.robot().position();
+    const Cell spot = cellAt(start);
+    w.apply(PalletCommand{});
+    w.apply(DriveCommand{{start, start + Vec2{0, 8}}, false});
+    for (int t = 0; t < 120 * 4; ++t) w.tick();
+    CHECK(w.walkGrid().solid(spot) && w.planGrid().solid(spot) && !w.sightGrid().solid(spot));
+    for (int t = 0; t < 120 * 6; ++t) w.tick();
+    CHECK(w.pallets().empty());
+    CHECK(!w.walkGrid().solid(spot) && !w.planGrid().solid(spot) && !w.sightGrid().solid(spot));
+}
+
 int main() {
     struct { const char* name; void (*run)(); } tests[] = {
         {"D* Lite cost equals A* after every map change", dstarMatchesAstar},
@@ -317,6 +347,8 @@ int main() {
         {"D* Lite survives being shoved off its path", dstarSurvivesShoves},
         {"waiting at the start is safe", startIsSafe},
         {"damaged save files are harmless", damagedSavesAreHarmless},
+        {"guards see the same in every direction", guardsSeeTheSameInEveryDirection},
+        {"pallets leave nothing behind", palletsLeaveNothingBehind},
         {"runs are deterministic and stay out of walls", runsAreDeterministic},
     };
     for (auto& t : tests) {
