@@ -333,6 +333,51 @@ static void palletsLeaveNothingBehind() {
     CHECK(!w.walkGrid().solid(spot) && !w.planGrid().solid(spot) && !w.sightGrid().solid(spot));
 }
 
+// In a steady turn the robot should follow the arc pure pursuit asks for. Route
+// error alone hides a weak controller, because it just settles further out.
+static void steeringMatchesPurePursuit() {
+    Grid g(40, 40);
+    Robot r;
+    r.place({10, 20}, 0);
+    std::vector<Vec2> circle;
+    for (int i = 0; i <= 250; ++i) circle.push_back(Vec2{10, 24} + heading(-kPi / 2 + i * 0.02f) * 4);
+    r.follow(buildRoute(circle, g, Robot::kRadius, r.limits(), 0), false);
+    for (int t = 0; t < 240; ++t) r.step(World::kTick, g, {});
+    const Vec2 to = r.lookahead() - r.position();
+    const float asked = 2 * std::sin(wrapAngle(angleOf(to) - r.heading())) / length(to);
+    CHECK(std::abs(r.yawRate() / r.speed() / asked - 1) < 0.25f);
+}
+
+static void guardsNoticeCloserThingsFaster() {
+    Grid g(20, 20);
+    auto noticed = [&](float away) {
+        Sentry s(&g, {{3, 10}});
+        int t = 0;
+        while (!s.step(World::kTick, g, g, s.position() + Vec2{away, 0}, Robot::kRadius) && t < 600) ++t;
+        return t * World::kTick;
+    };
+    const float close = noticed(1.5f), far = noticed(5.5f);
+    CHECK(close < 0.45f);
+    CHECK(close + 0.1f < far);
+    CHECK(far < 1);
+}
+
+static void shuttersNeverCloseOnTheRobot() {
+    Level level = levels()[2];
+    level.patrols.clear();
+    World w(level);
+    const auto open = std::find_if(w.shutters().begin(), w.shutters().end(), [](const auto& s) { return !s.closed; });
+    CHECK(open != w.shutters().end());
+    const Vec2 door = centre(open->cell);
+    for (int t = 0; t < 120 * 14; ++t) {
+        if (w.robot().idle() && distance(w.robot().position(), door) > 0.25f)
+            w.apply(DriveCommand{autoRoute(w.planGrid(), w.robot().position(), door, Robot::kRadius), false});
+        w.tick();
+        CHECK(!w.walkGrid().solid(cellAt(w.robot().position())));
+    }
+    CHECK(distance(w.robot().position(), door) < 0.3f);  // it really was parked there
+}
+
 int main() {
     struct { const char* name; void (*run)(); } tests[] = {
         {"D* Lite cost equals A* after every map change", dstarMatchesAstar},
@@ -349,6 +394,9 @@ int main() {
         {"damaged save files are harmless", damagedSavesAreHarmless},
         {"guards see the same in every direction", guardsSeeTheSameInEveryDirection},
         {"pallets leave nothing behind", palletsLeaveNothingBehind},
+        {"steering matches pure pursuit", steeringMatchesPurePursuit},
+        {"guards notice closer things faster", guardsNoticeCloserThingsFaster},
+        {"shutters never close on the robot", shuttersNeverCloseOnTheRobot},
         {"runs are deterministic and stay out of walls", runsAreDeterministic},
     };
     for (auto& t : tests) {
