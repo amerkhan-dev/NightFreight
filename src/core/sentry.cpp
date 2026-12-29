@@ -66,7 +66,7 @@ bool Sentry::step(float dt, const Grid& walk, const Grid& sight, Vec2 quarry, fl
     if (visible) {
         // Closer is noticed faster.
         const float d = distance(pos_, quarry);
-        suspicion_ = std::min(1.f, suspicion_ + dt / (kNoticeTime * (0.35f + 0.9f * d / kSight)));
+        suspicion_ = std::min(1.f, suspicion_ + dt * (0.35f + 0.9f * d / kSight) / kNoticeTime);
     } else {
         suspicion_ = std::max(0.f, suspicion_ - dt / 1.4f);
     }

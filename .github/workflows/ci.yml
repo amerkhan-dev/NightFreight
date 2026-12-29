@@ -1,22 +1,11 @@
-name: ci
-on: [push, pull_request]
+name: bug hunt
+on: [push]
 permissions:
   contents: read
 jobs:
-  test:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - run: cmake -B build -DNF_BUILD_GAME=OFF -DCMAKE_BUILD_TYPE=Release
-      - run: cmake --build build --config Release
-      - run: ctest --test-dir build -C Release --output-on-failure
-  sanitize:
+  score:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cmake -B build -DNF_BUILD_GAME=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-sanitize-recover=all"
-      - run: cmake --build build --target tests
-      - run: ./build/tests
+      - run: c++ -std=c++17 -O2 tools/hunt.cpp src/core/*.cpp -o hunt && ./hunt
+      - run: c++ -std=c++17 -O2 tests/tests.cpp src/core/*.cpp -o run_tests && ./run_tests

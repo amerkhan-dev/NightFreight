@@ -107,7 +107,7 @@ void World::tickShutters() {
     const bool aClosed = int(ticks_ * kTick / level_.shutterPeriod) % 2 != 0;
     for (Shutter& s : shutters_) {
         const bool want = s.phaseA == aClosed;
-        if (want == s.closed || (want && occupied(s.cell))) continue;
+        if (want == s.closed) continue;
         s.closed = want;
         setSolid(s.cell, want, true);
         emit(Event::Type::Shutter, centre(s.cell));
@@ -177,7 +177,7 @@ void World::tick() {
     for (Crate& c : crates_) {
         if (c.taken || distance(c.at, robot_.position()) > kReach) continue;
         c.taken = true;
-        robot_.setPayload(int(crates_.size()) - cratesLeft());
+        robot_.setPayload(cratesLeft());
         emit(Event::Type::Pickup, c.at);
     }
 

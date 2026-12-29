@@ -75,7 +75,7 @@ Route buildRoute(const std::vector<Vec2>& stroke, const Grid& grid, float radius
     r.speed[n - 1] = 0;
     for (int i = 1; i < n; ++i)
         r.speed[i] = std::min(r.speed[i], std::sqrt(r.speed[i - 1] * r.speed[i - 1] + 2 * lim.accel * Route::kSpacing));
-    for (int i = n - 2; i >= 0; --i)
+    for (int i = 0; i <= n - 2; ++i)
         r.speed[i] = std::min(r.speed[i], std::sqrt(r.speed[i + 1] * r.speed[i + 1] + 2 * lim.brake * Route::kSpacing));
     return r;
 }

@@ -1,3 +1,5 @@
+> **Practice branch with bugs planted on purpose.** See [BUG_HUNT.md](BUG_HUNT.md). The working code is on `main`.
+
 # Night Freight
 
 [![ci](https://github.com/amerkhan-dev/NightFreight/actions/workflows/ci.yml/badge.svg)](https://github.com/amerkhan-dev/NightFreight/actions/workflows/ci.yml)
