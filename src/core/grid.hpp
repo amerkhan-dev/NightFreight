@@ -54,7 +54,7 @@ constexpr int kInf = 1 << 29;
 
 inline int octile(Cell a, Cell b) {
     int dx = std::abs(a.x - b.x), dy = std::abs(a.y - b.y);
-    return kDiagonal * std::max(dx, dy) + kStraight * std::abs(dx - dy);
+    return kDiagonal * std::min(dx, dy) + kStraight * std::abs(dx - dy);
 }
 
 // Cost of stepping between adjacent cells. Diagonals need both shared
