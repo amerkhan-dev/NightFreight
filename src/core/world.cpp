@@ -107,7 +107,7 @@ void World::tickShutters() {
     const bool aClosed = int(ticks_ * kTick / level_.shutterPeriod) % 2 != 0;
     for (Shutter& s : shutters_) {
         const bool want = s.phaseA == aClosed;
-        if (want == s.closed) continue;
+        if (want == s.closed || (want && occupied(s.cell))) continue;
         s.closed = want;
         setSolid(s.cell, want, true);
         emit(Event::Type::Shutter, centre(s.cell));
