@@ -177,7 +177,7 @@ void World::tick() {
     for (Crate& c : crates_) {
         if (c.taken || distance(c.at, robot_.position()) > kReach) continue;
         c.taken = true;
-        robot_.setPayload(cratesLeft());
+        robot_.setPayload(int(crates_.size()) - cratesLeft());
         emit(Event::Type::Pickup, c.at);
     }
 
