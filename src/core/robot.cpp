@@ -86,7 +86,7 @@ float Robot::step(float dt, const Grid& grid, Vec2 drift) {
                 // Facing away: brake, turning only as hard as the tyres hold.
                 w = std::copysign(std::min(9.0f, limits_.lateral / std::max(std::abs(speed()), 0.1f)), bearing);
             } else {
-                const float curve = std::sin(bearing) / std::max(dist, 0.2f);
+                const float curve = 2 * std::sin(bearing) / std::max(dist, 0.2f);
                 v = std::min(length(want), limits_.maxSpeed);
                 v = std::min(v, std::sqrt(limits_.lateral / std::max(std::abs(curve), 1e-3f)));
                 // Integral action: if the plan's speed isn't getting us anywhere,
