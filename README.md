@@ -76,6 +76,8 @@ input, drawing and sound. The game sends commands in and reads state out.
 - `tests`: compares D* Lite with a fresh A* search after every random map
   change, exactly, plus routing, control, level and determinism tests.
 - `solve`: finishes every level using only orders a player can give.
+- `trace`: records a run as CSV. `tools/plot_trace.py` draws it, along with a
+  position estimate if the file has one.
 - `bench`: D* Lite repair against A* from scratch. It leaves out D* Lite's first
   full search, and the gap is small on maps the size of the game's own.
 
